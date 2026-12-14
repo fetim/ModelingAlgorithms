@@ -4,3 +4,4 @@
 *.o
 *.exe
 *.code-workspace
+*.pyc
