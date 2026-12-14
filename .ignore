@@ -1,0 +1,29 @@
+# O arquivo .ignore é utilizado por indexadores de IA e ferramentas de busca de código.
+# Ele impede que a IA envie estes arquivos como contexto, protegendo sua cota.
+
+# Pastas de build e binários
+build/
+bin/
+lib/
+
+# Outputs de Profiling de GPU
+*.nsys-rep
+*.ncu-rep
+*.sqlite
+*.log
+
+# Dados pesados de simulação e snapshots de campo de onda
+*.segy
+*.sgy
+*.hdf5
+*.h5
+*.bin
+*.npy
+*.raw
+output/
+snapshots/
+data/
+
+# Logs e arquivos temporários
+*.log
+tmp/
