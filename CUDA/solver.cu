@@ -14,11 +14,21 @@
         } \
     } while (0)
 
+
+// CUDA Kernels
+__global__ void add_source_pressure_kernel(float *d_txx, float *d_tzz, int idx, float val)
+{
+    d_txx[idx] += val;
+    d_tzz[idx] += val;
+}
+
+__global__ void update_velocity_kernel(float *d_vx, float *d_vz, float )
 // --- Class Implementation ---
 ElasticSolver2D::~ElasticSolver2D() {
     free_memory();
 }
 
+// setup functions
 void ElasticSolver2D::initialize() {
     if (is_initialized) 
         free_memory();
@@ -61,7 +71,7 @@ void ElasticSolver2D::allocate_memory() { // allocate wavefield, seismograms and
     CUDA_CHECK(cudaMalloc(&d_mu,field_bytes));
 
     // receivers
-    if (acq.n_receivers > 0){
+    if (acq.n_receivers > 0) {
         size_t rec_bytes = acq.n_receivers * sizeof(int);
         size_t seis_bytes = acq.n_receivers * grid.nt * sizeof(float);
 
@@ -78,15 +88,6 @@ void ElasticSolver2D::allocate_memory() { // allocate wavefield, seismograms and
         // CUDA_CHECK(cudaMemset(d_seismogram_vz,0,seis_bytes));
     }
     is_initialized = true;
-}
-
-void ElasticSolver2D::reset_wavefields() {
-    size_t field_bytes = n_elements * sizeof(float);
-    CUDA_CHECK(cudaMemset(d_vx,0,field_bytes));
-    CUDA_CHECK(cudaMemset(d_vz,0,field_bytes));
-    CUDA_CHECK(cudaMemset(d_txx,0,field_bytes));
-    CUDA_CHECK(cudaMemset(d_tzz,0,field_bytes));
-    CUDA_CHECK(cudaMemset(d_txz,0,field_bytes));
 }
 
 void ElasticSolver2D::calculate_properties() { // calculate properties and copy to GPU
@@ -171,6 +172,84 @@ void ElasticSolver2D::free_memory() {
     is_initialized = false;
 }
 
-void ElasticSolver2D::run_modeling() {
+// time marching function
 
+void ElasticSolver2D::reset_wavefields() {
+    size_t field_bytes = n_elements * sizeof(float);
+    CUDA_CHECK(cudaMemset(d_vx,0,field_bytes));
+    CUDA_CHECK(cudaMemset(d_vz,0,field_bytes));
+    CUDA_CHECK(cudaMemset(d_txx,0,field_bytes));
+    CUDA_CHECK(cudaMemset(d_tzz,0,field_bytes));
+    CUDA_CHECK(cudaMemset(d_txz,0,field_bytes));
+
+    if (acq.n_receivers > 0)  {
+        size_t seis_bytes = acq.n_receivers * grid.nt * sizeof(float);
+        if (d_seismogram_p != nullptr)
+            CUDA_CHECK(cudaMemset(d_seismogram_p,0,seis_bytes));
+        // if (d_seismogram_vx != nullptr)
+        //     CUDA_CHECK(cudaMemset(d_seismogram_vx,0,seis_bytes));
+        // if (d_seismogram_vz != nullptr)
+        //     CUDA_CHECK(cudaMemset(d_seismogram_vz,0,seis_bytes));
+    }
+}
+
+void ElasticSolver2D::inject_source(int ishot, float value) {
+    if (value == 0.0f) return; // skip when wavelet is zero
+
+    int idx = acq.sx[ishot] + acq.sz[ishot] * grid.nx;
+    add_source_pressure_kernel<<<1, 1>>>(d_txx,d_tzz,idx,value);
+
+}
+
+void ElasticSolver2D::time_step() {
+    block_dim = dim3(32,8);
+    grid_dim = dim3(
+        (grid.nx + block_dim.x - 1) / block_dim.x,
+        (grid.nz + block_dim.y - 1) / block_dim.y
+    )
+    
+    update_velocity_kernel<<<grid_dim,block_dim>>>(
+        d_vx, d_vz, d_txx, d_tzz, d_txz,
+        grid.nx, grid.nz, grid.dx, grid.dz, grid.dt
+    )
+
+    // update stress wavefields
+}
+
+void ElasticSolver2D::run_modeling() {
+    // checking
+    if (!is_initialized) {
+        fprintf(stderr, "Error: Solver not initialized. Call initialize() first.\n");
+        exit(EXIT_FAILURE);
+    }
+
+    if (acq.n_shots <= 0 || acq.sx.size() < static_cast<size_t>(acq.n_shots) ||
+        acq.sz.size() < static_cast<size_t>(acq.n_shots)) {
+        fprintf(stderr, "Error: Invalid shot geometry.\n");
+        exit(EXIT_FAILURE);
+    }
+
+    if (wavelet.data == nullptr) {
+        fprintf(stderr, "Error: Wavelet data is nullptr. Generate wavelet before run_modeling().\n");
+        exit(EXIT_FAILURE);
+    }
+
+    char filename[256];
+
+    // start shot loop
+    for (int ishot = 0; ishot <acq.n_shots; ++ishot ) { 
+        std::cout << "\nRunning shot " << (ishot + 1) << " of " << acq.n_shots 
+                  << " at (sx=" << acq.sx[ishot] << ", sz=" << acq.sz[ishot] << ")\n";
+        
+        reset_wavefields();
+        
+        // time-marching loop
+        for (int it = 0; it < grid.nt; ++it) {
+            inject_source(it,wavelet.data[it]);
+            time_step();
+
+        }
+
+
+    }
 }

@@ -15,8 +15,11 @@ int main(){
     wavefields.initialize();
 
     wavefields.run_modeling();
+    
+    wavefields.free_memory();
+
     std::chrono::duration<double> elapsed_time = std::chrono::steady_clock::now() - t_start;
-    std::cout << "Elapsed time = " <<  elapsed_time.count() << " s.\n";
+    std::cout << "\nElapsed time = " <<  elapsed_time.count() << " s.\n";
     
     return 0;
 }

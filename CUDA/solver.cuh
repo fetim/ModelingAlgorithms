@@ -4,6 +4,7 @@
 
 class ElasticSolver2D {
 public:
+    // Configuraton
     GridParams grid;
     AcquisitionParams acq;
     ModelParams model;
@@ -12,22 +13,31 @@ public:
     ElasticSolver2D() = default;
     ~ElasticSolver2D();
 
+    // high level
     void initialize();
     void run_modeling();
-
     void free_memory();
 
 private:
     size_t n_elements   = 0;
     bool is_initialized = false;
 
-    void show_parameters();
-    void allocate_memory();
-    void reset_wavefields();
+    // Internal setup helpers
     void calculate_properties();
+    void allocate_memory();
     void initialize_receivers();    
     
+    void show_parameters();
 
+    // time marching & I/O
+    void reset_wavefields();
+    void inject_source(int ishot, float value);
+    void time_step();
+    void record_receiver(int step);
+    void save_snapshot(const char* filepath);
+    void save_seismogram(const char* filepath);
+    
+    
     // wavefields
     float *d_vx = nullptr; float *d_vz = nullptr;
     float *d_txx = nullptr; float *d_tzz = nullptr; float *d_txz = nullptr;
