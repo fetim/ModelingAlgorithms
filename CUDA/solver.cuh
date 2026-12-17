@@ -24,8 +24,8 @@ private:
     void allocate_memory();
     void reset_wavefields();
     void calculate_properties();
-    void initialize_receivers();    
-    void initialize_source();
+    void allocate_memory_receivers();    
+    
 
     // wavefields
     float *d_vx = nullptr; float *d_vz = nullptr;

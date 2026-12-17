@@ -24,17 +24,19 @@ void ElasticSolver2D::initialize() {
         free_memory();
 
     n_elements = static_cast<size_t> (grid.nx * grid.nz);
+    
+    // set geometry
+    acq.setup_receiver_line(0,grid.nx,1,1); // inputs in grid points
+    
     allocate_memory();
     reset_wavefields();
     calculate_properties();
-
-    acq.setup_receiver_line(0,grid.nx,1,1); // inputs in grid points
     initialize_receivers();
     
     show_parameters();
 }
 
-void ElasticSolver2D::allocate_memory() {
+void ElasticSolver2D::allocate_memory() { // allocate wavefield, seismograms and rec index on GPU
     size_t field_bytes = n_elements * sizeof(float);
 
     // wavefields
@@ -78,7 +80,7 @@ void ElasticSolver2D::reset_wavefields() {
     CUDA_CHECK(cudaMemset(d_txz,0,field_bytes));
 }
 
-void ElasticSolver2D::calculate_properties() {
+void ElasticSolver2D::calculate_properties() { // calculate properties and copy to GPU
     float *h_b = new float[n_elements];
     float *h_lambda = new float[n_elements];
     float *h_mu = new float[n_elements];
@@ -106,8 +108,8 @@ void ElasticSolver2D::calculate_properties() {
 
 }
 
-void ElasticSolver2D::initialize_receivers() {
-    if (acq.n_receivers > 0) {
+void ElasticSolver2D::initialize_receivers() { // copy receiver index position to GPU
+    if (acq.n_receivers > 0) { 
         size_t rec_bytes = acq.n_receivers * sizeof(int);
         CUDA_CHECK(cudaMemcpy(d_rx,acq.rx.data(),rec_bytes,cudaMemcpyHostToDevice));
         CUDA_CHECK(cudaMemcpy(d_rz,acq.rz.data(),rec_bytes,cudaMemcpyHostToDevice));

@@ -8,7 +8,7 @@ TARGET=elastic_modeling
 all:$(TARGET)
 
 $(TARGET):$(SRCS) $(HEADERS)
-	$(NVCC) $(FLAGS) $(SRCS) $(HEADERS) -o $(TARGET)
+	$(NVCC) $(FLAGS) $(SRCS) -o $(TARGET)
 
 clean:
 	rm -f $(TARGET)
