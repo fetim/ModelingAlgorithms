@@ -5,3 +5,6 @@
 *.exe
 *.code-workspace
 *.pyc
+
+
+*_modeling*

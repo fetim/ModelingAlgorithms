@@ -23,6 +23,9 @@ __global__ void add_source_pressure_kernel(float *d_txx, float *d_tzz, int idx, 
 }
 
 __global__ void update_velocity_kernel(float *d_vx, float *d_vz, float )
+{
+
+}
 // --- Class Implementation ---
 ElasticSolver2D::~ElasticSolver2D() {
     free_memory();
@@ -202,16 +205,16 @@ void ElasticSolver2D::inject_source(int ishot, float value) {
 }
 
 void ElasticSolver2D::time_step() {
-    block_dim = dim3(32,8);
-    grid_dim = dim3(
-        (grid.nx + block_dim.x - 1) / block_dim.x,
-        (grid.nz + block_dim.y - 1) / block_dim.y
-    )
+    // block_dim = dim3(32,8);
+    // grid_dim = dim3(
+    //     (grid.nx + block_dim.x - 1) / block_dim.x,
+    //     (grid.nz + block_dim.y - 1) / block_dim.y
+    // );
     
-    update_velocity_kernel<<<grid_dim,block_dim>>>(
-        d_vx, d_vz, d_txx, d_tzz, d_txz,
-        grid.nx, grid.nz, grid.dx, grid.dz, grid.dt
-    )
+    // update_velocity_kernel<<<grid_dim,block_dim>>>(
+    //     d_vx, d_vz, d_txx, d_tzz, d_txz,
+    //     grid.nx, grid.nz, grid.dx, grid.dz, grid.dt
+    // )
 
     // update stress wavefields
 }
