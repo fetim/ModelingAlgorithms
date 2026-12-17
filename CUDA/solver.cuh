@@ -1,6 +1,7 @@
 #pragma once
 #include "grid.hpp"
 #include "wavelets.hpp"
+#include <cuda_runtime.h>
 
 class ElasticSolver2D {
 public:
@@ -19,9 +20,6 @@ public:
     void free_memory();
 
 private:
-    size_t n_elements   = 0;
-    bool is_initialized = false;
-
     // Internal setup helpers
     void calculate_properties();
     void allocate_memory();
@@ -37,7 +35,10 @@ private:
     void save_snapshot(const char* filepath);
     void save_seismogram(const char* filepath);
     
-    
+    // setup    
+    size_t n_elements   = 0;
+    bool is_initialized = false;
+
     // wavefields
     float *d_vx = nullptr; float *d_vz = nullptr;
     float *d_txx = nullptr; float *d_tzz = nullptr; float *d_txz = nullptr;
@@ -54,6 +55,9 @@ private:
     // medium properties
     float *d_b; float *d_lambda; float *d_mu;
 
+    // gpu thread dim
+    dim3 block_dim;
+    dim3 grid_dim;
 
     
 };

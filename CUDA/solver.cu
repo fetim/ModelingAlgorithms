@@ -1,9 +1,15 @@
 #include "solver.cuh"
-#include <cuda_runtime.h>
 #include <cmath>
 #include <cstdio>
 #include <vector>
 #include <iostream>
+
+// Finite-difference stencil parameters
+inline constexpr int FD_RADIUS = 4;
+inline constexpr float C1 = 1225.0f / 1024.0f;
+inline constexpr float C2 = -245.0f / 3072.0f;
+inline constexpr float C3 = 49.0f / 5120.0f;
+inline constexpr float C4 = -5.0f / 7168.0f;
 
 #define CUDA_CHECK(call) \
     do { \
@@ -14,8 +20,26 @@
         } \
     } while (0)
 
+// --- CUDA Kernels ---
+// Forward staggered grid derivative  along stride s : f'[i + 1/2] 
+__device__ __forceinline__ float fd8_fwd(const float* __restrict__ f, int idx, int s)
+{ // s = 1 -> d/dx; s = nx -> d/dz;
+    return C1 * (f[idx + s]     - f[idx]) + 
+           C2 * (f[idx + 2 * s] - f[idx - s]) +
+           C3 * (f[idx + 3 * s] - f[idx - 2 * s]) +
+           C4 * (f[idx + 4 * s] - f[idx - 3 * s]);
+           
+}
 
-// CUDA Kernels
+// Backward staggered grid derivative along stride s : f'[i - 1/2]
+__device__ __forceinline__ float fd8_bwd(const float* __restrict__ f, int idx, int s)
+{// s = 1 -> d/dx; s = nx -> d/dz;
+    return C1 * (f[idx]         - f[idx - s]) + 
+           C2 * (f[idx + s]     - f[idx - 2 * s]) + 
+           C3 * (f[idx + 2 * s] - f[idx - 3 * s]) + 
+           C4 * (f[idx + 3 * s] - f[idx - 4 * s]);
+}
+
 __global__ void add_source_pressure_kernel(float *d_txx, float *d_tzz, int idx, float val)
 {
     d_txx[idx] += val;
@@ -56,6 +80,14 @@ void ElasticSolver2D::initialize() {
     
     // 5. Check imported parameters
     show_parameters();
+
+    // 6. Set CUDA ocupanccy
+    block_dim = dim3(32,8);
+    grid_dim = dim3(
+        (grid.nx + block_dim.x - 1) / block_dim.x,
+        (grid.nz + block_dim.y - 1) / block_dim.y
+    );
+    
 }
 
 void ElasticSolver2D::allocate_memory() { // allocate wavefield, seismograms and rec index on GPU
@@ -205,11 +237,6 @@ void ElasticSolver2D::inject_source(int ishot, float value) {
 }
 
 void ElasticSolver2D::time_step() {
-    // block_dim = dim3(32,8);
-    // grid_dim = dim3(
-    //     (grid.nx + block_dim.x - 1) / block_dim.x,
-    //     (grid.nz + block_dim.y - 1) / block_dim.y
-    // );
     
     // update_velocity_kernel<<<grid_dim,block_dim>>>(
     //     d_vx, d_vz, d_txx, d_tzz, d_txz,
