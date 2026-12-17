@@ -1,6 +1,8 @@
 #pragma once
 #include <vector>
 
+inline constexpr float PI = 3.14159265358979323846f;
+
 struct GridParams {
     int nx = 512;           // Grid points in X
     int nz = 512;           // Grid points in Z
@@ -18,12 +20,13 @@ struct ModelParams {
 };
 struct AcquisitionParams {
     int sx = 256;
-    int sy = 256;
+    int sz = 256;
 
     int n_receivers = 0;
     std::vector<int> rx; // receiver X indices
     std::vector<int> rz; // receiver Z indices
 
+    // input in grid points
     void setup_receiver_line(int x_start, int x_end, int dx_rec, int z_depth) {
         rx.clear();
         rz.clear();
@@ -34,10 +37,4 @@ struct AcquisitionParams {
         }
         n_receivers = static_cast<int>(rx.size());
     }
-};
-
-struct WaveletParams {
-    float f0 = 15.0f; // central frequency
-    float t0 = 0.08f; // Time delay
-    float amp = 1.0f; // amplitude
 };

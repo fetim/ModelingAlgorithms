@@ -25,21 +25,13 @@ void ElasticSolver2D::initialize() {
 
     n_elements = static_cast<size_t> (grid.nx * grid.nz);
     allocate_memory();
-    show_parameters();
+    reset_wavefields();
     calculate_properties();
-}
 
-void ElasticSolver2D::show_parameters() {
-    std::cout << " ------ Read Parameters -----  \n";
-    std::cout << "\tnx         = "<< grid.nx << "\n";
-    std::cout << "\tnz         = "<< grid.nz << "\n";
-    std::cout << "\n"; 
-    std::cout << "\tdx          = "<< grid.dx  << "\n";  
-    std::cout << "\tdz          = "<< grid.dz  << "\n";  
-    std::cout << "\n"; 
-    std::cout << "\tdt          = "<< grid.dt  << "\n";  
-    std::cout << "\tnt          = "<< grid.nt  << "\n";  
-
+    acq.setup_receiver_line(0,grid.nx,1,1); // inputs in grid points
+    initialize_receivers();
+    
+    show_parameters();
 }
 
 void ElasticSolver2D::allocate_memory() {
@@ -58,8 +50,32 @@ void ElasticSolver2D::allocate_memory() {
     CUDA_CHECK(cudaMalloc(&d_mu,field_bytes));
 
     // receivers
+    if (acq.n_receivers > 0){
+        size_t rec_bytes = acq.n_receivers * sizeof(int);
+        size_t seis_bytes = acq.n_receivers * grid.nt * sizeof(float);
 
+        CUDA_CHECK(cudaMalloc(&d_rx,rec_bytes));
+        CUDA_CHECK(cudaMalloc(&d_rz,rec_bytes));
+        
+        CUDA_CHECK(cudaMalloc(&d_seismogram_p,seis_bytes));
+        CUDA_CHECK(cudaMemset(d_seismogram_p,0,seis_bytes));
+        
+        // CUDA_CHECK(cudaMalloc(&d_seismogram_vx,seis_bytes));// waste a lot memory. change to store seismogram on CPU
+        // CUDA_CHECK(cudaMalloc(&d_seismogram_vz,seis_bytes));// waste a lot memory. change to store seismogram on CPU
+        
+        // CUDA_CHECK(cudaMemset(d_seismogram_vx,0,seis_bytes));
+        // CUDA_CHECK(cudaMemset(d_seismogram_vz,0,seis_bytes));
+    }
     is_initialized = true;
+}
+
+void ElasticSolver2D::reset_wavefields() {
+    size_t field_bytes = n_elements * sizeof(float);
+    CUDA_CHECK(cudaMemset(d_vx,0,field_bytes));
+    CUDA_CHECK(cudaMemset(d_vz,0,field_bytes));
+    CUDA_CHECK(cudaMemset(d_txx,0,field_bytes));
+    CUDA_CHECK(cudaMemset(d_tzz,0,field_bytes));
+    CUDA_CHECK(cudaMemset(d_txz,0,field_bytes));
 }
 
 void ElasticSolver2D::calculate_properties() {
@@ -89,9 +105,32 @@ void ElasticSolver2D::calculate_properties() {
 
 
 }
+
 void ElasticSolver2D::initialize_receivers() {
+    if (acq.n_receivers > 0) {
+        size_t rec_bytes = acq.n_receivers * sizeof(int);
+        CUDA_CHECK(cudaMemcpy(d_rx,acq.rx.data(),rec_bytes,cudaMemcpyHostToDevice));
+        CUDA_CHECK(cudaMemcpy(d_rz,acq.rz.data(),rec_bytes,cudaMemcpyHostToDevice));
+    }
+}
+
+void ElasticSolver2D::show_parameters() {
+    std::cout << " ------ Read Parameters -----  \n";
+    std::cout << "\tnx         = "<< grid.nx << "\n";
+    std::cout << "\tnz         = "<< grid.nz << "\n";
+    std::cout << "\n"; 
+    std::cout << "\tdx          = "<< grid.dx  << "\n";  
+    std::cout << "\tdz          = "<< grid.dz  << "\n";  
+    std::cout << "\n"; 
+    std::cout << "\tdt          = "<< grid.dt  << "\n";  
+    std::cout << "\tnt          = "<< grid.nt  << "\n";  
+    std::cout << "\n"; 
+    std::cout << "\tsx = " << acq.sx << " sz = " << acq.sz << "\n";
+    std::cout << "\trx_init = " << acq.rx.front() << " rx_end = " << acq.rx.back() << "\n";
+    std::cout << "\tn_receivers = " << acq.n_receivers << "\n";
 
 }
+
 void ElasticSolver2D::free_memory() {
     if (!is_initialized) return;
 
@@ -108,7 +147,15 @@ void ElasticSolver2D::free_memory() {
     cudaFree(d_mu); d_mu = nullptr;
 
     // receivers
+    if (acq.n_receivers > 0) {
+        cudaFree(d_rx); d_rx = nullptr;
+        cudaFree(d_rz); d_rz = nullptr;
 
+        cudaFree(d_seismogram_p); d_seismogram_p = nullptr;
+        // cudaFree(d_seismogram_vx); d_seismogram_vx = nullptr;
+        // cudaFree(d_seismogram_vz); d_seismogram_vz = nullptr;
+    }
     
     is_initialized = false;
 }
+
