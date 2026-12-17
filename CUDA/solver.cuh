@@ -13,6 +13,7 @@ public:
     ~ElasticSolver2D();
 
     void initialize();
+    void run_modeling();
 
     void free_memory();
 
@@ -24,7 +25,7 @@ private:
     void allocate_memory();
     void reset_wavefields();
     void calculate_properties();
-    void allocate_memory_receivers();    
+    void initialize_receivers();    
     
 
     // wavefields

@@ -23,16 +23,25 @@ void ElasticSolver2D::initialize() {
     if (is_initialized) 
         free_memory();
 
+    // 1. Grid & Models
     n_elements = static_cast<size_t> (grid.nx * grid.nz);
     
-    // set geometry
+    // 2. Acquisition Geometry
+    acq.setup_shot_line(grid.nx/2,grid.nx/2,grid.nz/2,grid.nz/2);
     acq.setup_receiver_line(0,grid.nx,1,1); // inputs in grid points
-    
+
+    // 3. Wavelet
+    wavelet.f0 = 15.0f; // central frequency
+    wavelet.t0 = 1.2 / wavelet.f0; // Time delay
+    wavelet.generate_ricker_wavelet(grid.nt,grid.dt);
+ 
+    // 4. Initialize GPU memory, medium and receiver
     allocate_memory();
     reset_wavefields();
     calculate_properties();
     initialize_receivers();
     
+    // 5. Check imported parameters
     show_parameters();
 }
 
@@ -127,7 +136,8 @@ void ElasticSolver2D::show_parameters() {
     std::cout << "\tdt          = "<< grid.dt  << "\n";  
     std::cout << "\tnt          = "<< grid.nt  << "\n";  
     std::cout << "\n"; 
-    std::cout << "\tsx = " << acq.sx << " sz = " << acq.sz << "\n";
+    std::cout << "\tsx_int = " << acq.sx.front() << " sx_end = " << acq.sx.back()  << " sz = " << acq.sz.front()<< "\n";
+    std::cout << "\tn_shots = " << acq.n_shots << "\n";
     std::cout << "\trx_init = " << acq.rx.front() << " rx_end = " << acq.rx.back() << "\n";
     std::cout << "\tn_receivers = " << acq.n_receivers << "\n";
 
@@ -161,3 +171,6 @@ void ElasticSolver2D::free_memory() {
     is_initialized = false;
 }
 
+void ElasticSolver2D::run_modeling() {
+
+}
