@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <vector>
 #include <iostream>
+#include <iomanip>
 
 // Finite-difference stencil parameters
 inline constexpr int FD_RADIUS = 4;
@@ -50,6 +51,42 @@ __global__ void update_velocity_kernel(float *d_vx, float *d_vz, float )
 {
 
 }
+
+void print_gpu_info() {
+    int device_count = 0;
+    cudaError_t err = cudaGetDeviceCount(&device_count);
+    if (err != cudaSuccess || device_count == 0) {
+        std::cerr << "No CUDA-capable GPU detected: " << cudaGetErrorString(err) << "\n";
+        return;
+    }
+
+    int device_id = 0;
+    cudaGetDevice(&device_id);
+
+    cudaDeviceProp prop;
+    cudaGetDeviceProperties(&prop, device_id);
+
+    // Check free and total memory (in bytes)
+    size_t free_bytes = 0;
+    size_t total_bytes = 0;
+    cudaMemGetInfo(&free_bytes, &total_bytes);
+
+    double free_gb  = free_bytes / (1024.0 * 1024.0 * 1024.0);
+    double total_gb = total_bytes / (1024.0 * 1024.0 * 1024.0);
+    double used_gb  = total_gb - free_gb;
+
+    std::cout << "=== GPU Info ===\n"
+              << "Device [" << device_id << "]: " << prop.name << "\n"
+              << "Compute Capability: " << prop.major << "." << prop.minor << "\n"
+              << "Multiprocessors (SMs): " << prop.multiProcessorCount << "\n"
+              << "Max Threads/Block: " << prop.maxThreadsPerBlock << "\n"
+              << std::fixed << std::setprecision(2)
+              << "Memory Total: " << total_gb << " GB\n"
+              << "Memory Used:  " << used_gb  << " GB\n"
+              << "Memory Free:  " << free_gb  << " GB\n"
+              << "================\n";
+}
+
 // --- Class Implementation ---
 ElasticSolver2D::~ElasticSolver2D() {
     free_memory();
